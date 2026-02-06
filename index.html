@@ -1,0 +1,599 @@
+<!DOCTYPE html>
+<html lang="es" class="transition-colors duration-300">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Gestión de Agente Pro</title>
+    <!-- Tailwind CSS con Configuración para Dark Mode -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    colors: {
+                        slate: { 850: '#151f32', 900: '#0f172a' }
+                    }
+                }
+            }
+        }
+    </script>
+    <!-- Iconos Lucide -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        body { font-family: system-ui, -apple-system, sans-serif; }
+        /* Animación suave */
+        .fade-in { animation: fadeIn 0.3s ease-in-out; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+        
+        /* Ajustes inputs móviles */
+        input[type="time"] { min-height: 3rem; }
+        
+        /* Scrollbar oculta para limpieza visual */
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    </style>
+</head>
+<body class="bg-slate-50 dark:bg-slate-900 text-slate-800 dark:text-slate-100 min-h-screen pb-24 md:pb-8 transition-colors duration-300">
+
+    <div class="max-w-4xl mx-auto p-4 md:p-8">
+        
+        <!-- Header Dinámico -->
+        <header class="mb-6 flex justify-between items-center">
+            <div>
+                <h1 class="text-2xl font-bold text-indigo-700 dark:text-indigo-400 flex items-center gap-2" id="pageTitle">
+                    <i data-lucide="clock" class="w-6 h-6"></i> Adherencia
+                </h1>
+                <p class="text-slate-500 dark:text-slate-400 text-sm" id="pageSubtitle">Control de desconexiones</p>
+            </div>
+            
+            <div class="flex items-center gap-3">
+                <!-- Toggle Dark Mode -->
+                <button onclick="toggleTheme()" class="p-2 rounded-full bg-white dark:bg-slate-800 text-slate-600 dark:text-yellow-400 shadow-sm border border-slate-200 dark:border-slate-700 transition">
+                    <i data-lucide="moon" id="themeIcon" class="w-5 h-5"></i>
+                </button>
+
+                <!-- Widget Deuda (Solo visible en incidencias) -->
+                <div id="headerWidget" class="bg-white dark:bg-slate-800 px-3 py-2 rounded-xl shadow-sm border border-slate-200 dark:border-slate-700 flex items-center gap-3 transition-colors">
+                    <div class="text-right">
+                        <p class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Deuda</p>
+                        <p class="text-lg font-bold text-rose-600 dark:text-rose-400 leading-none" id="totalOwedDisplay">0m 00s</p>
+                    </div>
+                    <div class="h-8 w-8 rounded-full bg-rose-100 dark:bg-rose-900/30 flex items-center justify-center text-rose-600 dark:text-rose-400">
+                        <i data-lucide="alert-circle" size="16"></i>
+                    </div>
+                </div>
+            </div>
+        </header>
+
+        <!-- VISTA 1: INCIDENCIAS -->
+        <section id="view-incidents" class="fade-in space-y-6">
+            
+            <!-- Formulario de Entrada Rápida -->
+            <div class="bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-700 p-5 transition-colors">
+                <h2 class="text-sm font-bold text-slate-400 uppercase tracking-wider mb-4 flex items-center gap-2">
+                    <i data-lucide="plus-circle" size="16"></i> Registrar Caída
+                </h2>
+                
+                <form id="incidentForm" class="space-y-4">
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-xs font-bold text-rose-500 mb-1">SE FUE (H:M:S)</label>
+                            <input type="time" step="1" id="disconnectTime" required class="w-full px-3 py-2 rounded-xl border border-rose-200 dark:border-rose-900 bg-rose-50 dark:bg-rose-900/20 focus:ring-2 focus:ring-rose-500 outline-none text-lg font-bold text-center text-rose-700 dark:text-rose-400 transition-colors">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-emerald-600 dark:text-emerald-400 mb-1">VOLVIÓ (H:M:S)</label>
+                            <input type="time" step="1" id="reconnectTime" required class="w-full px-3 py-2 rounded-xl border border-emerald-200 dark:border-emerald-900 bg-emerald-50 dark:bg-emerald-900/20 focus:ring-2 focus:ring-emerald-500 outline-none text-lg font-bold text-center text-emerald-700 dark:text-emerald-400 transition-colors">
+                        </div>
+                    </div>
+
+                    <!-- Acordeón Detalles -->
+                    <details class="group">
+                        <summary class="flex items-center gap-2 text-sm text-slate-500 dark:text-slate-400 cursor-pointer hover:text-indigo-600 dark:hover:text-indigo-400 list-none mb-2 select-none">
+                            <i data-lucide="chevron-right" class="w-4 h-4 transition group-open:rotate-90"></i>
+                            Más detalles (Nombre, Notas)
+                        </summary>
+                        <div class="space-y-3 pt-2 pl-2 border-l-2 border-slate-100 dark:border-slate-700">
+                            <input type="text" id="agentName" class="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-600 dark:bg-slate-700 dark:text-white text-sm outline-none focus:border-indigo-500" placeholder="Nombre del Agente (Opcional)">
+                            <textarea id="notes" rows="1" class="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-600 dark:bg-slate-700 dark:text-white text-sm outline-none focus:border-indigo-500" placeholder="Motivo (Ej. Error Avaya)"></textarea>
+                        </div>
+                    </details>
+
+                    <button type="submit" class="w-full bg-indigo-600 hover:bg-indigo-700 dark:bg-indigo-700 dark:hover:bg-indigo-600 text-white font-bold py-3 rounded-xl shadow-md active:scale-[0.98] transition flex justify-center items-center gap-2">
+                        <i data-lucide="save" size="18"></i> Registrar Tiempo
+                    </button>
+                </form>
+            </div>
+
+            <!-- Lista de Registros -->
+            <div class="space-y-3">
+                <div class="flex justify-between items-center px-1">
+                    <h3 class="font-bold text-slate-700 dark:text-slate-200">Historial Hoy</h3>
+                    
+                    <div class="flex gap-3">
+                        <button onclick="copyReport()" class="text-xs font-bold text-emerald-600 dark:text-emerald-400 flex items-center gap-1 hover:underline bg-emerald-50 dark:bg-emerald-900/30 px-2 py-1 rounded-lg transition">
+                            <i data-lucide="copy" class="w-3 h-3"></i> Copiar Reporte
+                        </button>
+                        <button onclick="clearAll()" class="text-xs text-rose-500 hover:text-rose-700 dark:hover:text-rose-400 underline">Borrar todo</button>
+                    </div>
+                </div>
+                
+                <div id="cardsContainer" class="space-y-3 pb-4">
+                    <!-- Cards inyectadas por JS -->
+                </div>
+                
+                <div id="emptyState" class="hidden py-12 text-center text-slate-400 dark:text-slate-500 bg-white dark:bg-slate-800 rounded-2xl border border-dashed border-slate-200 dark:border-slate-700">
+                    <i data-lucide="coffee" class="w-12 h-12 mx-auto mb-2 opacity-20"></i>
+                    <p class="text-sm">Sin incidencias hoy. ¡Buen trabajo!</p>
+                </div>
+            </div>
+        </section>
+
+
+        <!-- VISTA 2: CALCULADORA DE TURNO -->
+        <section id="view-shift" class="hidden fade-in space-y-6">
+            
+            <div class="bg-gradient-to-br from-indigo-600 to-violet-700 dark:from-indigo-900 dark:to-violet-950 rounded-3xl p-6 text-white shadow-lg relative overflow-hidden transition-all">
+                <!-- Circulos decorativos -->
+                <div class="absolute top-0 right-0 -mt-4 -mr-4 w-24 h-24 bg-white opacity-10 rounded-full blur-xl"></div>
+                <div class="absolute bottom-0 left-0 -mb-4 -ml-4 w-24 h-24 bg-white opacity-10 rounded-full blur-xl"></div>
+
+                <div class="relative z-10 text-center">
+                    <p class="text-indigo-200 text-sm font-medium uppercase tracking-wide mb-1">Tiempo Neto Trabajado</p>
+                    <h2 class="text-5xl font-bold tracking-tight mb-2" id="shiftDurationDisplay">0h 00m</h2>
+                    <p class="text-indigo-100 text-sm opacity-90" id="shiftMessageDisplay">Ingresa tus horas abajo</p>
+                </div>
+            </div>
+
+            <div class="bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-700 p-6 transition-colors">
+                <form id="shiftForm" class="space-y-6">
+                    
+                    <!-- Configuración de Comida y Meta -->
+                    <div class="flex gap-3 mb-2">
+                        <div class="w-1/2">
+                            <label class="block text-[10px] font-bold text-slate-400 uppercase mb-1">Descuento Comida</label>
+                            <select id="lunchDeduction" onchange="calculateShift()" class="w-full bg-slate-50 dark:bg-slate-700 border border-slate-200 dark:border-slate-600 text-slate-700 dark:text-white text-sm rounded-lg px-2 py-2 outline-none focus:ring-2 focus:ring-indigo-500">
+                                <option value="0">Nada (0m)</option>
+                                <option value="30">30 Minutos</option>
+                                <option value="60">1 Hora</option>
+                            </select>
+                        </div>
+                        <div class="w-1/2">
+                            <label class="block text-[10px] font-bold text-slate-400 uppercase mb-1">Meta de Horas</label>
+                            <input type="number" id="targetHours" value="8" step="0.5" onchange="saveSettings(); calculateShift()" class="w-full bg-slate-50 dark:bg-slate-700 border border-slate-200 dark:border-slate-600 text-slate-700 dark:text-white text-sm rounded-lg px-2 py-2 outline-none focus:ring-2 focus:ring-indigo-500">
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 gap-5">
+                        <div class="relative">
+                            <label class="absolute -top-2.5 left-3 bg-white dark:bg-slate-800 px-1 text-xs font-bold text-indigo-600 dark:text-indigo-400 uppercase transition-colors">Entrada</label>
+                            <div class="flex items-center border border-slate-200 dark:border-slate-600 rounded-xl focus-within:ring-2 focus-within:ring-indigo-500 bg-slate-50 dark:bg-slate-700 transition-colors">
+                                <span class="pl-4 text-slate-400"><i data-lucide="sun" size="18"></i></span>
+                                <input type="time" id="shiftStart" class="w-full bg-transparent px-3 py-3 outline-none text-slate-800 dark:text-white font-bold" onchange="calculateShift()">
+                            </div>
+                        </div>
+
+                        <div class="relative">
+                            <label class="absolute -top-2.5 left-3 bg-white dark:bg-slate-800 px-1 text-xs font-bold text-indigo-600 dark:text-indigo-400 uppercase transition-colors">Salida</label>
+                            <div class="flex items-center border border-slate-200 dark:border-slate-600 rounded-xl focus-within:ring-2 focus-within:ring-indigo-500 bg-slate-50 dark:bg-slate-700 transition-colors">
+                                <span class="pl-4 text-slate-400"><i data-lucide="moon" size="18"></i></span>
+                                <input type="time" id="shiftEnd" class="w-full bg-transparent px-3 py-3 outline-none text-slate-800 dark:text-white font-bold" onchange="calculateShift()">
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <button type="button" onclick="calculateShift()" class="w-full bg-slate-800 hover:bg-slate-900 dark:bg-indigo-600 dark:hover:bg-indigo-500 text-white font-medium py-3 rounded-xl shadow-lg transition active:scale-[0.98]">
+                        Recalcular
+                    </button>
+                </form>
+            </div>
+
+            <!-- Información Adicional -->
+            <div class="grid grid-cols-2 gap-4">
+                <div class="bg-blue-50 dark:bg-blue-900/20 p-4 rounded-xl border border-blue-100 dark:border-blue-900/50">
+                    <p class="text-xs text-blue-600 dark:text-blue-400 font-bold uppercase mb-1">Te Faltan</p>
+                    <p class="text-lg font-bold text-slate-700 dark:text-slate-200" id="remainingTimeDisplay">--</p>
+                </div>
+                <div class="bg-purple-50 dark:bg-purple-900/20 p-4 rounded-xl border border-purple-100 dark:border-purple-900/50">
+                    <p class="text-xs text-purple-600 dark:text-purple-400 font-bold uppercase mb-1">Salida Ideal</p>
+                    <p class="text-lg font-bold text-slate-700 dark:text-slate-200" id="idealExitDisplay">--</p>
+                </div>
+            </div>
+        </section>
+
+    </div>
+
+    <!-- MENÚ DE NAVEGACIÓN -->
+    <nav class="fixed bottom-0 left-0 w-full bg-white dark:bg-slate-850 border-t border-slate-200 dark:border-slate-700 pb-safe pt-2 px-6 shadow-[0_-4px_6px_-1px_rgba(0,0,0,0.05)] z-50 transition-colors">
+        <div class="max-w-md mx-auto flex justify-around items-center h-16 pb-2">
+            
+            <button onclick="switchView('incidents')" id="btn-incidents" class="nav-btn group flex flex-col items-center justify-center w-full h-full text-indigo-600 dark:text-indigo-400">
+                <div class="relative p-1.5 rounded-xl group-hover:bg-indigo-50 dark:group-hover:bg-indigo-900/30 transition duration-300">
+                    <i data-lucide="clipboard-list" class="w-6 h-6 mb-1 transition-transform duration-300 group-active:scale-90"></i>
+                    <span class="active-indicator absolute -bottom-2 left-1/2 -translate-x-1/2 w-1 h-1 bg-indigo-600 dark:bg-indigo-400 rounded-full"></span>
+                </div>
+                <span class="text-[10px] font-bold tracking-wide">Incidencias</span>
+            </button>
+
+            <button onclick="switchView('shift')" id="btn-shift" class="nav-btn group flex flex-col items-center justify-center w-full h-full text-slate-400 dark:text-slate-500 hover:text-slate-600 dark:hover:text-slate-300">
+                <div class="relative p-1.5 rounded-xl group-hover:bg-slate-50 dark:group-hover:bg-slate-800 transition duration-300">
+                    <i data-lucide="calculator" class="w-6 h-6 mb-1 transition-transform duration-300 group-active:scale-90"></i>
+                    <span class="active-indicator absolute -bottom-2 left-1/2 -translate-x-1/2 w-1 h-1 bg-indigo-600 dark:bg-indigo-400 rounded-full hidden"></span>
+                </div>
+                <span class="text-[10px] font-bold tracking-wide">Mi Turno</span>
+            </button>
+
+        </div>
+    </nav>
+
+    <!-- Modal para Checkpoints -->
+    <div id="checkpointModal" class="hidden fixed inset-0 bg-slate-900/60 flex items-center justify-center p-4 z-[60] backdrop-blur-sm">
+        <div class="bg-white dark:bg-slate-800 rounded-2xl shadow-2xl p-6 w-full max-w-sm animate-in fade-in zoom-in duration-200 border border-slate-100 dark:border-slate-700">
+            <h3 class="text-lg font-bold text-slate-800 dark:text-white mb-4">Agregar Segmento</h3>
+            <form id="checkpointForm" class="space-y-4">
+                <input type="hidden" id="modalIncidentId">
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="text-xs font-bold text-rose-500 uppercase">Se fue</label>
+                        <input type="time" step="1" id="cpStart" required class="w-full mt-1 p-2 border rounded-lg bg-slate-50 dark:bg-slate-700 dark:border-slate-600 dark:text-white">
+                    </div>
+                    <div>
+                        <label class="text-xs font-bold text-emerald-600 uppercase">Volvió</label>
+                        <input type="time" step="1" id="cpEnd" required class="w-full mt-1 p-2 border rounded-lg bg-slate-50 dark:bg-slate-700 dark:border-slate-600 dark:text-white">
+                    </div>
+                </div>
+                <div class="flex gap-2 pt-2">
+                    <button type="button" onclick="closeModal()" class="flex-1 py-2 text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-700 rounded-lg">Cancelar</button>
+                    <button type="submit" class="flex-1 bg-indigo-600 text-white font-bold py-2 rounded-lg hover:bg-indigo-700">Guardar</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        // --- 1. CONFIGURACIÓN & TEMA (MODO OSCURO) ---
+        function initTheme() {
+            const savedTheme = localStorage.getItem('theme') || 'light';
+            if (savedTheme === 'dark') {
+                document.documentElement.classList.add('dark');
+                document.getElementById('themeIcon').setAttribute('data-lucide', 'sun');
+            } else {
+                document.documentElement.classList.remove('dark');
+                document.getElementById('themeIcon').setAttribute('data-lucide', 'moon');
+            }
+            lucide.createIcons();
+        }
+
+        function toggleTheme() {
+            const html = document.documentElement;
+            const isDark = html.classList.toggle('dark');
+            localStorage.setItem('theme', isDark ? 'dark' : 'light');
+            
+            // Cambiar icono
+            const iconName = isDark ? 'sun' : 'moon';
+            const icon = document.getElementById('themeIcon');
+            
+            // Reemplazar icono manualmente para evitar parpadeo de Lucide
+            icon.setAttribute('data-lucide', iconName);
+            lucide.createIcons();
+        }
+
+        // --- 2. NAVEGACIÓN ---
+        function switchView(viewName) {
+            document.getElementById('view-incidents').classList.add('hidden');
+            document.getElementById('view-shift').classList.add('hidden');
+            
+            const btns = document.querySelectorAll('.nav-btn');
+            btns.forEach(btn => {
+                btn.classList.remove('text-indigo-600', 'dark:text-indigo-400');
+                btn.classList.add('text-slate-400', 'dark:text-slate-500');
+                btn.querySelector('.active-indicator').classList.add('hidden');
+            });
+
+            const activeBtn = document.getElementById(`btn-${viewName}`);
+            activeBtn.classList.remove('text-slate-400', 'dark:text-slate-500');
+            activeBtn.classList.add('text-indigo-600', 'dark:text-indigo-400');
+            activeBtn.querySelector('.active-indicator').classList.remove('hidden');
+
+            document.getElementById(`view-${viewName}`).classList.remove('hidden');
+
+            const title = document.getElementById('pageTitle');
+            const sub = document.getElementById('pageSubtitle');
+            const widget = document.getElementById('headerWidget');
+
+            if (viewName === 'incidents') {
+                title.innerHTML = '<i data-lucide="clock" class="w-6 h-6"></i> Adherencia';
+                sub.innerText = 'Control de desconexiones';
+                widget.classList.remove('opacity-0');
+            } else {
+                title.innerHTML = '<i data-lucide="calculator" class="w-6 h-6"></i> Calculadora';
+                sub.innerText = 'Gestión de jornada laboral';
+                widget.classList.add('opacity-0');
+            }
+            lucide.createIcons();
+        }
+
+        // --- 3. CALCULADORA DE TURNO (MEJORADA) ---
+        function loadSettings() {
+            const savedHours = localStorage.getItem('targetHours');
+            if(savedHours) document.getElementById('targetHours').value = savedHours;
+        }
+
+        function saveSettings() {
+            const val = document.getElementById('targetHours').value;
+            localStorage.setItem('targetHours', val);
+        }
+
+        function calculateShift() {
+            const startVal = document.getElementById('shiftStart').value;
+            const endVal = document.getElementById('shiftEnd').value;
+            const lunchVal = parseInt(document.getElementById('lunchDeduction').value) || 0;
+            const targetHoursVal = parseFloat(document.getElementById('targetHours').value) || 8;
+
+            if (!startVal || !endVal) return;
+
+            const start = new Date(`2000-01-01T${startVal}`);
+            const end = new Date(`2000-01-01T${endVal}`);
+            
+            if (end < start) end.setDate(end.getDate() + 1);
+
+            let diffMs = end - start;
+            // Restar comida (minutos a ms)
+            diffMs -= (lunchVal * 60 * 1000);
+
+            // Manejo si el descuento de comida hace que el tiempo sea negativo (error de usuario)
+            if (diffMs < 0) diffMs = 0;
+
+            const hours = Math.floor(diffMs / 3600000);
+            const minutes = Math.floor((diffMs % 3600000) / 60000);
+
+            document.getElementById('shiftDurationDisplay').innerText = `${hours}h ${minutes.toString().padStart(2, '0')}m`;
+            
+            const totalHoursWorked = hours + (minutes/60);
+            let msg = "";
+            if(totalHoursWorked < (targetHoursVal / 2)) msg = "Comenzando la jornada";
+            else if(totalHoursWorked < targetHoursVal) msg = "¡Ya falta poco!";
+            else msg = "¡Objetivo cumplido! 🎉";
+            document.getElementById('shiftMessageDisplay').innerText = msg;
+
+            // Calcular Restante
+            const totalMinutesWorked = (hours * 60) + minutes;
+            const targetMinutes = targetHoursVal * 60; 
+            const remainingMinutes = targetMinutes - totalMinutesWorked;
+
+            if (remainingMinutes > 0) {
+                const remH = Math.floor(remainingMinutes / 60);
+                const remM = remainingMinutes % 60;
+                document.getElementById('remainingTimeDisplay').innerText = `Faltan ${remH}h ${remM}m`;
+                document.getElementById('remainingTimeDisplay').classList.remove('text-emerald-600', 'dark:text-emerald-400');
+            } else {
+                document.getElementById('remainingTimeDisplay').innerText = "Meta cumplida ✅";
+                document.getElementById('remainingTimeDisplay').classList.add('text-emerald-600', 'dark:text-emerald-400');
+            }
+
+            // Calcular Salida Ideal (Hora Entrada + Meta + Comida)
+            // Se suma la comida porque "salida ideal" es la hora del reloj, no horas trabajadas
+            const idealExitMs = start.getTime() + (targetMinutes * 60 * 1000) + (lunchVal * 60 * 1000);
+            const idealExit = new Date(idealExitMs);
+            
+            let exitHours = idealExit.getHours();
+            let exitMins = idealExit.getMinutes();
+            const ampm = exitHours >= 12 ? 'PM' : 'AM';
+            exitHours = exitHours % 12;
+            exitHours = exitHours ? exitHours : 12; 
+            document.getElementById('idealExitDisplay').innerText = `${exitHours}:${exitMins.toString().padStart(2, '0')} ${ampm}`;
+        }
+
+        // --- 4. GESTIÓN DE INCIDENCIAS & COPIAR ---
+        let incidents = JSON.parse(localStorage.getItem('avayaIncidents')) || [];
+
+        function save() {
+            localStorage.setItem('avayaIncidents', JSON.stringify(incidents));
+            render();
+        }
+
+        function getDiff(start, end) {
+            if (!start || !end) return 0;
+            const startDate = new Date(`2000-01-01T${start}`);
+            const endDate = new Date(`2000-01-01T${end}`);
+            if (isNaN(startDate) || isNaN(endDate)) return 0;
+            if (endDate < startDate) endDate.setDate(endDate.getDate() + 1);
+            return endDate - startDate;
+        }
+
+        function formatDuration(ms) {
+            const totalSeconds = Math.floor(ms / 1000);
+            const hours = Math.floor(totalSeconds / 3600);
+            const minutes = Math.floor((totalSeconds % 3600) / 60);
+            const seconds = totalSeconds % 60;
+            const pad = (num) => num.toString().padStart(2, '0');
+            if (hours > 0) return `${hours}h ${pad(minutes)}m ${pad(seconds)}s`;
+            return `${pad(minutes)}m ${pad(seconds)}s`;
+        }
+
+        // Función para COPIAR REPORTE (Nueva)
+        function copyReport() {
+            if (incidents.length === 0) {
+                alert("No hay nada que copiar hoy.");
+                return;
+            }
+
+            const today = new Date().toLocaleDateString();
+            let report = `📋 *Reporte de Desconexiones - ${today}*\n\n`;
+            
+            let grandTotalMs = 0;
+
+            incidents.forEach((inc, index) => {
+                const totalIncMs = inc.segments.reduce((acc, s) => acc + getDiff(s.start, s.end), 0);
+                grandTotalMs += totalIncMs;
+                
+                report += `🔸 *${inc.agentName}*\n`;
+                inc.segments.forEach(s => {
+                    report += `   ⏰ ${s.start} - ${s.end} (${formatDuration(getDiff(s.start, s.end))})\n`;
+                });
+                if(inc.notes) report += `   📝 Nota: ${inc.notes}\n`;
+                report += `   ✅ Estatus: ${inc.status === 'paid' ? 'Pagado' : 'Pendiente'}\n\n`;
+            });
+
+            report += `➖➖➖➖➖➖➖➖\n`;
+            report += `⏱ *TIEMPO TOTAL PERDIDO:* ${formatDuration(grandTotalMs)}`;
+
+            // Método seguro de copiado
+            const textArea = document.createElement("textarea");
+            textArea.value = report;
+            document.body.appendChild(textArea);
+            textArea.select();
+            try {
+                document.execCommand('copy');
+                alert("✅ ¡Reporte copiado! Listo para pegar en WhatsApp/Teams.");
+            } catch (err) {
+                alert("❌ Error al copiar. Permisos denegados.");
+            }
+            document.body.removeChild(textArea);
+        }
+
+        document.getElementById('incidentForm').addEventListener('submit', (e) => {
+            e.preventDefault();
+            let nameInput = document.getElementById('agentName').value.trim();
+            if (!nameInput) {
+                const now = new Date();
+                nameInput = `Incidencia ${now.getHours()}:${now.getMinutes()}`;
+            }
+            const newIncident = {
+                id: Date.now(),
+                agentName: nameInput,
+                segments: [{
+                    id: Date.now() + 1,
+                    start: document.getElementById('disconnectTime').value,
+                    end: document.getElementById('reconnectTime').value
+                }],
+                notes: document.getElementById('notes').value,
+                status: 'pending',
+                date: new Date().toLocaleDateString()
+            };
+            incidents.unshift(newIncident);
+            document.getElementById('incidentForm').reset();
+            save();
+        });
+
+        function deleteIncident(id) {
+            if(confirm('¿Borrar este registro?')) {
+                incidents = incidents.filter(i => i.id !== id);
+                save();
+            }
+        }
+
+        function toggleStatus(id) {
+            incidents = incidents.map(i => {
+                if(i.id === id) return { ...i, status: i.status === 'pending' ? 'paid' : 'pending' };
+                return i;
+            });
+            save();
+        }
+
+        // Modal Checkpoints
+        function openCheckpointModal(id) {
+            document.getElementById('modalIncidentId').value = id;
+            document.getElementById('checkpointModal').classList.remove('hidden');
+        }
+        function closeModal() {
+            document.getElementById('checkpointModal').classList.add('hidden');
+            document.getElementById('checkpointForm').reset();
+        }
+        document.getElementById('checkpointForm').addEventListener('submit', (e) => {
+            e.preventDefault();
+            const id = parseInt(document.getElementById('modalIncidentId').value);
+            const start = document.getElementById('cpStart').value;
+            const end = document.getElementById('cpEnd').value;
+            incidents = incidents.map(inc => {
+                if(inc.id === id) {
+                    return { ...inc, segments: [...inc.segments, { id: Date.now(), start, end }], status: 'pending' };
+                }
+                return inc;
+            });
+            closeModal();
+            save();
+        });
+
+        function clearAll() {
+            if(confirm('¿Reiniciar todo el historial de hoy?')) {
+                incidents = [];
+                save();
+            }
+        }
+
+        // Renderizado
+        function render() {
+            const container = document.getElementById('cardsContainer');
+            const emptyState = document.getElementById('emptyState');
+            const totalDisplay = document.getElementById('totalOwedDisplay');
+
+            const totalMs = incidents
+                .filter(i => i.status === 'pending')
+                .reduce((acc, curr) => acc + curr.segments.reduce((a, s) => a + getDiff(s.start, s.end), 0), 0);
+            totalDisplay.innerText = formatDuration(totalMs);
+
+            if (incidents.length === 0) {
+                container.innerHTML = '';
+                emptyState.classList.remove('hidden');
+                return;
+            } else {
+                emptyState.classList.add('hidden');
+            }
+
+            container.innerHTML = incidents.map(inc => {
+                const totalDuration = inc.segments.reduce((acc, s) => acc + getDiff(s.start, s.end), 0);
+                const isPaid = inc.status === 'paid';
+                
+                const segmentsHtml = inc.segments.map(seg => `
+                    <div class="flex justify-between items-center text-xs bg-slate-50 dark:bg-slate-700 p-2 rounded border border-slate-100 dark:border-slate-600 mb-1">
+                        <div class="flex items-center gap-2">
+                            <span class="text-rose-500 dark:text-rose-400 font-mono font-bold">${seg.start}</span>
+                            <i data-lucide="arrow-right" class="w-3 h-3 text-slate-300 dark:text-slate-500"></i>
+                            <span class="text-emerald-600 dark:text-emerald-400 font-mono font-bold">${seg.end}</span>
+                        </div>
+                        <span class="text-slate-400 dark:text-slate-300 font-medium">${formatDuration(getDiff(seg.start, seg.end))}</span>
+                    </div>
+                `).join('');
+
+                return `
+                    <div class="bg-white dark:bg-slate-800 p-4 rounded-xl shadow-sm border border-slate-200 dark:border-slate-700 relative overflow-hidden transition-all hover:shadow-md">
+                        <div class="flex justify-between items-start mb-3">
+                            <div>
+                                <h4 class="font-bold text-slate-700 dark:text-slate-200">${inc.agentName}</h4>
+                                <p class="text-xs text-slate-400 dark:text-slate-500">${inc.date} ${inc.notes ? '• ' + inc.notes : ''}</p>
+                            </div>
+                            <div class="flex gap-2">
+                                <button onclick="toggleStatus(${inc.id})" class="${isPaid ? 'bg-emerald-100 dark:bg-emerald-900/30 text-emerald-700 dark:text-emerald-400' : 'bg-slate-100 dark:bg-slate-700 text-slate-500 dark:text-slate-300'} px-2 py-1 rounded-lg text-xs font-bold transition">
+                                    ${isPaid ? 'PAGADO' : 'PENDIENTE'}
+                                </button>
+                                <button onclick="deleteIncident(${inc.id})" class="text-slate-300 hover:text-rose-500 dark:hover:text-rose-400 transition"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
+                            </div>
+                        </div>
+
+                        <div class="space-y-1 mb-3">
+                            ${segmentsHtml}
+                        </div>
+
+                        <div class="flex items-center justify-between pt-3 border-t border-slate-50 dark:border-slate-700">
+                            <button onclick="openCheckpointModal(${inc.id})" class="text-xs text-indigo-600 dark:text-indigo-400 font-semibold flex items-center gap-1 hover:bg-indigo-50 dark:hover:bg-indigo-900/20 px-2 py-1 rounded transition">
+                                <i data-lucide="plus" class="w-3 h-3"></i> Agregar tiempo
+                            </button>
+                            <span class="text-lg font-bold ${isPaid ? 'text-slate-300 dark:text-slate-600 line-through' : 'text-slate-800 dark:text-slate-200'}">
+                                ${formatDuration(totalDuration)}
+                            </span>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+
+            lucide.createIcons();
+        }
+
+        // Inicializar
+        initTheme();
+        loadSettings();
+        render();
+    </script>
+</body>
+</html>
